@@ -1,0 +1,623 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AMSEA · Multi-Agent Software Engineering Assistant</title>
+<style>
+:root{
+  --bg:#0b0e14;--panel:#11151e;--panel2:#161b26;--line:#222a38;--fg:#e6e9ef;--muted:#8a93a6;--dim:#5d6577;
+  --violet:#8b7cf6;--violet-bg:#8b7cf61f;--green:#34d399;--green-bg:#34d3991a;--orange:#fb923c;--orange-bg:#fb923c1a;
+  --amber:#fbbf24;--red:#f87171;--blue:#60a5fa;
+  --mono:"Cascadia Code","JetBrains Mono",Consolas,monospace;
+}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 "Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column}
+button,input,textarea,select{font:inherit;color:inherit}
+a{color:var(--violet)}
+code{font-family:var(--mono);font-size:12px}
+.top{display:flex;align-items:center;gap:14px;padding:10px 18px;border-bottom:1px solid var(--line);background:var(--panel)}
+.brand{display:flex;align-items:center;gap:10px}
+.mark{width:30px;height:30px;border-radius:8px;background:conic-gradient(from 200deg,var(--violet),var(--green),var(--orange),var(--violet));display:grid;place-items:center;font-weight:900;color:#0b0e14;font-size:15px}
+.brand b{font-size:17px;letter-spacing:.5px}.brand span{color:var(--muted);font-size:12.5px}
+.sp{flex:1}
+.badge{font-size:12.5px;padding:5px 12px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap;background:var(--panel2);cursor:pointer}
+.badge:hover{border-color:var(--violet)}
+.badge.ok{color:var(--green);border-color:#34d39955}.badge.bad{color:var(--red);border-color:#f8717166}
+select.hist{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 10px;max-width:280px}
+.wrap{flex:1;display:grid;grid-template-columns:390px 1fr;min-height:0}
+.left{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;overflow:auto}
+.sec{padding:16px 18px;border-bottom:1px solid var(--line)}
+.sec h3{margin:0 0 10px;font-size:11.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--muted);font-weight:700;display:flex;justify-content:space-between}
+textarea#prompt{width:100%;min-height:92px;resize:vertical;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;outline:none}
+textarea#prompt:focus{border-color:var(--violet)}
+.ex{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 12px}
+.ex button{background:transparent;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12px;color:var(--muted);cursor:pointer}
+.ex button:hover{color:var(--fg);border-color:var(--violet)}
+.go{width:100%;border:0;border-radius:10px;padding:11px;font-weight:700;background:var(--violet);color:#fff;cursor:pointer;font-size:15px}
+.go:disabled{opacity:.5;cursor:progress}
+.go.small{width:auto;padding:8px 18px;font-size:14px}
+.warnbox{margin-top:10px;font-size:12.5px;color:#fca5a5;background:#f871711a;border:1px solid #f8717144;border-radius:8px;padding:8px 10px}
+.warnbox a{cursor:pointer;text-decoration:underline}
+.pipe{display:flex;flex-direction:column;align-items:center}
+.user-node{font-size:12px;padding:5px 14px;border-radius:8px;background:#2a2f3a;color:#c9ced8;margin-bottom:6px}
+.arrow{width:2px;height:12px;background:var(--line)}
+.node{width:100%;border-radius:10px;padding:8px 12px;border:1px solid;position:relative;transition:box-shadow .3s,opacity .3s}
+.node .t{font-weight:700;font-size:13px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.node .d{font-size:11.5px;opacity:.85;min-height:16px}
+.node.setup{background:var(--violet-bg);border-color:#8b7cf655;color:#c4bcff}
+.node.build{background:var(--green-bg);border-color:#34d39955;color:#a7f3d0}
+.node.close{background:var(--orange-bg);border-color:#fb923c55;color:#fed7aa}
+.node.idle{opacity:.55}
+.node.running{opacity:1;box-shadow:0 0 0 2px var(--amber),0 0 18px #fbbf2455}
+.node.done{opacity:1}
+.node.failed,.node.skipped{opacity:1;box-shadow:0 0 0 2px var(--red)}
+.st{font-size:11px;font-weight:600;font-family:var(--mono);white-space:nowrap}
+.node.running .st{color:var(--amber)}.node.done .st{color:var(--green)}.node.failed .st,.node.skipped .st{color:var(--red)}
+.pv{font-size:10.5px;font-weight:700;padding:1px 7px;border-radius:99px;margin-left:6px;white-space:nowrap}
+.pv.llm{background:#8b7cf633;color:#d8d2ff}.pv.offline{background:#fb923c2b;color:#fed7aa}.pv.mixed{background:#fbbf242b;color:#fde68a}
+.par{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;position:relative}
+.par::before{content:"⇄";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:var(--dim);font-size:13px;z-index:1;background:var(--bg);border-radius:50%;width:18px;height:18px;display:grid;place-items:center}
+.memlabel{font-size:11px;color:var(--dim);margin-top:8px;text-align:center}
+.spin{display:inline-block;width:9px;height:9px;border:2px solid var(--amber);border-right-color:transparent;border-radius:50%;animation:sp .7s linear infinite;vertical-align:-1px;margin-right:4px}
+@keyframes sp{to{transform:rotate(360deg)}}
+#llmlive{display:flex;flex-direction:column;gap:8px}
+.call{border:1px solid #8b7cf655;border-radius:10px;background:#0f1320;overflow:hidden}
+.call .ch{display:flex;justify-content:space-between;gap:8px;padding:6px 10px;font-size:12px;background:#8b7cf614;color:#d8d2ff}
+.call .ch .st2{font-family:var(--mono);font-size:11px;color:var(--muted);white-space:nowrap}
+.call pre{margin:0;padding:8px 10px;max-height:150px;overflow:auto;font-family:var(--mono);font-size:11px;line-height:1.45;color:#b8c0d4;white-space:pre-wrap;word-break:break-word}
+.log{font-family:var(--mono);font-size:11.5px;line-height:1.55;flex:1;min-height:160px;overflow:auto;padding:10px 18px}
+.log div{white-space:pre-wrap;word-break:break-word}
+.log .tm{color:var(--dim)}.log .ag{color:var(--violet)}.log .warn{color:var(--amber)}.log .error{color:var(--red)}.log .mem{color:var(--dim)}.log .lm{color:#c4bcff}
+.right{display:flex;flex-direction:column;min-width:0;min-height:0}
+.phead{display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid var(--line)}
+.phead h2{margin:0;font-size:18px}
+.phead .sub{color:var(--muted);font-size:12.5px}
+.btn{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer;text-decoration:none;color:var(--fg);font-size:13px;white-space:nowrap}
+.btn:hover{border-color:var(--violet)}
+.tabs{display:flex;gap:2px;padding:0 12px;border-bottom:1px solid var(--line);overflow-x:auto;background:var(--panel)}
+.tabs button{background:none;border:0;padding:10px 12px;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;font-size:13px}
+.tabs button.on{color:var(--fg);border-bottom-color:var(--violet)}
+.tabs button .c{font-size:11px;margin-left:5px;padding:1px 6px;border-radius:99px;background:var(--panel2);color:var(--muted)}
+.pane{flex:1;overflow:auto;min-height:0}
+.pad{padding:20px 24px;max-width:1150px}
+.empty{display:grid;place-items:center;height:100%;color:var(--muted);text-align:center;padding:40px}
+.empty h1{color:var(--fg);font-size:26px;margin:0 0 8px}
+.empty .flow{font-family:var(--mono);font-size:12.5px;color:var(--dim);margin-top:18px;line-height:1.9}
+iframe{width:100%;height:100%;border:0;background:#fff}
+.code{display:grid;grid-template-columns:230px 1fr;height:100%}
+.codewrap{display:flex;flex-direction:column;min-height:0;height:100%}
+.banner{padding:8px 16px;font-size:12.5px;background:#8b7cf614;border-bottom:1px solid #8b7cf644;color:#d8d2ff}
+.tree{border-right:1px solid var(--line);overflow:auto;padding:8px 0}
+.tree div{padding:4px 14px;cursor:pointer;font-family:var(--mono);font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tree div:hover{color:var(--fg)}.tree div.on{background:var(--violet-bg);color:var(--fg)}
+.tree .dir{color:var(--dim);cursor:default;font-size:11px;padding-top:10px}
+pre.src{margin:0;padding:14px 0;font-family:var(--mono);font-size:12.5px;line-height:1.6;overflow:auto;height:100%;counter-reset:ln}
+pre.src .l{display:block;padding:0 16px 0 0}
+pre.src .l::before{counter-increment:ln;content:counter(ln);display:inline-block;width:46px;padding-right:14px;text-align:right;color:var(--dim);user-select:none}
+pre.src .l.ai{background:#8b7cf61a}
+.k{color:#c792ea}.s{color:#c3e88d}.cm{color:#636d83;font-style:italic}.n{color:#f78c6c}.dec{color:#82aaff}.tg{color:#f07178}
+.md h1{font-size:24px;margin:0 0 12px}.md h2{font-size:18px;margin:26px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.md h3{font-size:15px;margin:18px 0 8px}.md table{border-collapse:collapse;width:100%;margin:10px 0;font-size:13px}
+.md th,.md td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}.md th{background:var(--panel2)}
+.md code{background:var(--panel2);padding:1px 5px;border-radius:4px}
+.md pre{background:var(--panel2);padding:12px;border-radius:8px;overflow:auto}.md pre code{background:none;padding:0}
+.md blockquote{margin:10px 0;padding:6px 14px;border-left:3px solid var(--violet);color:var(--muted)}
+.docnav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+.docnav button{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:5px 11px;cursor:pointer;font-size:12.5px;font-family:var(--mono)}
+.docnav button.on{border-color:var(--violet);color:#c4bcff}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:20px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.kpi b{display:block;font-size:22px;font-variant-numeric:tabular-nums;word-break:break-word}.kpi span{color:var(--muted);font-size:12px}
+.kpi.good b{color:var(--green)}.kpi.bad b{color:var(--red)}.kpi.ai b{color:#c4bcff}
+table.t{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0 22px}
+table.t th,table.t td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+table.t th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+.pill{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;font-family:var(--mono);white-space:nowrap}
+.pill.pass,.pill.low,.pill.accepted{background:#34d39922;color:var(--green)}
+.pill.fail,.pill.high,.pill.error,.pill.truncated{background:#f8717122;color:var(--red)}
+.pill.medium,.pill.rejected{background:#fbbf2422;color:var(--amber)}.pill.info,.pill.unit,.pill.static{background:#60a5fa22;color:var(--blue)}
+.pill.integration,.pill.llm,.pill.llm-edge{background:#8b7cf633;color:#d8d2ff}.pill.Must{background:#f8717118;color:#fca5a5}
+.pill.offline,.pill.tests{background:#fb923c22;color:var(--orange)}.pill.skipped,.pill.removed{background:#2a2f3a;color:var(--muted)}
+.pill.GET{background:#34d39922;color:var(--green)}.pill.POST{background:#60a5fa22;color:var(--blue)}.pill.PUT{background:#fbbf2422;color:var(--amber)}.pill.DELETE{background:#f8717122;color:var(--red)}
+h2.h{font-size:16px;margin:4px 0 10px}
+.muted{color:var(--muted)}.small{font-size:12px}.err{color:var(--red)}.okc{color:var(--green)}
+.ms{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-bottom:12px}
+.ms h4{margin:0 0 8px;display:flex;justify-content:space-between}
+.er{display:flex;flex-wrap:wrap;gap:14px;margin:8px 0 24px}
+.ent{background:var(--panel);border:1px solid var(--line);border-radius:10px;min-width:220px;overflow:hidden}
+.ent h5{margin:0;padding:8px 12px;background:var(--violet-bg);color:#c4bcff;font-family:var(--mono);font-size:13px}
+.ent div{padding:3px 12px;font-family:var(--mono);font-size:12px;display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line)}
+.ent div i{color:var(--dim);font-style:normal}
+.note{background:#8b7cf614;border:1px solid #8b7cf644;border-radius:10px;padding:10px 14px;margin:6px 0 18px;color:#d8d2ff}
+.gantt{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:22px}
+.g-row{display:grid;grid-template-columns:170px 1fr 70px;align-items:center;gap:10px;height:28px}
+.g-row .nm{font-size:12.5px;color:var(--muted)}
+.g-track{position:relative;height:16px;background:var(--panel2);border-radius:4px}
+.g-bar{position:absolute;top:0;bottom:0;border-radius:4px;min-width:3px}
+.g-row .sec2{font-family:var(--mono);font-size:12px;text-align:right}
+.score{font-size:44px;font-weight:800;line-height:1}
+.verdict{display:inline-block;margin-left:10px;font-weight:700;padding:4px 12px;border-radius:8px}
+.verdict.approved{background:#34d39922;color:var(--green)}.verdict.changes_requested{background:#f8717122;color:var(--red)}
+details.fail{background:var(--panel);border:1px solid #f8717155;border-radius:8px;padding:8px 12px;margin:6px 0}
+details pre{font-family:var(--mono);font-size:11.5px;white-space:pre-wrap;color:#fca5a5}
+details.call2{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 14px;margin:8px 0}
+details.call2 summary{cursor:pointer;font-size:13px}
+details.call2 h5{margin:12px 0 4px;color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.6px}
+details.call2 pre{background:var(--panel2);color:#cdd3e0;padding:10px;border-radius:8px;max-height:340px;overflow:auto;margin:0}
+dialog{border:1px solid var(--line);border-radius:14px;padding:0;width:min(640px,94vw);background:var(--panel);color:var(--fg);box-shadow:0 20px 60px rgba(0,0,0,.6)}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+.dlg{padding:22px 24px}.dlg h2{margin:0 0 6px}.dlg h4{margin:18px 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--muted)}
+.opt{display:block;border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin:6px 0;cursor:pointer}
+.opt:has(input:checked){border-color:var(--violet);background:var(--violet-bg)}
+.opt span{display:block;color:var(--muted);font-size:12px;margin-left:22px}
+.row2{display:flex;gap:8px}.row2 input{flex:1;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;outline:none}
+.row2 input:focus{border-color:var(--violet)}
+select.sel{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin-left:6px}
+.res{font-size:12.5px;margin:8px 0;min-height:18px}
+.rowend{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}.left{border-right:0}}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="brand"><div class="mark">A</div><div><b>AMSEA</b><br><span>Autonomous LLM-based Multi-Agent Software Engineering Assistant</span></div></div>
+  <div class="sp"></div>
+  <button class="badge" id="llm" title="LLM settings">checking LLM…</button>
+  <select class="hist" id="hist" title="Previous projects"><option value="">Previous projects…</option></select>
+</div>
+
+<div class="wrap">
+  <aside class="left">
+    <div class="sec">
+      <h3>Project prompt</h3>
+      <textarea id="prompt" placeholder="Describe the software you want, in plain language…"></textarea>
+      <div class="ex" id="examples"></div>
+      <button class="go" id="go">▶ Build project</button>
+      <div class="warnbox" id="llmwarn" hidden>No LLM is reachable, and the mode requires one. <a onclick="openSettings()">Open LLM settings</a> to paste your Colab URL or start Ollama.</div>
+    </div>
+    <div class="sec">
+      <h3>Agents <span id="clock"></span></h3>
+      <div class="pipe" id="pipe"></div>
+    </div>
+    <div class="sec" id="livesec" hidden>
+      <h3>LLM thinking (live)</h3>
+      <div id="llmlive"></div>
+    </div>
+    <div class="sec" style="border-bottom:0;padding-bottom:4px"><h3>Activity log</h3></div>
+    <div class="log" id="log"></div>
+  </aside>
+
+  <section class="right">
+    <div class="phead" id="phead" hidden>
+      <div><h2 id="pname"></h2><div class="sub" id="psub"></div></div>
+      <div class="sp"></div>
+      <a class="btn" id="openApp" target="_blank">↗ Open app</a>
+      <a class="btn" id="dl">⬇ Download ZIP</a>
+    </div>
+    <nav class="tabs" id="tabs" hidden></nav>
+    <div class="pane" id="pane">
+      <div class="empty"><div>
+        <h1>Describe it. Seven LLM agents build it.</h1>
+        <p>Requirements → architecture → plan → code ∥ tests → review → documentation.<br>Each agent reasons with a real open-source LLM (free on Google Colab's GPU or on this computer). No paid APIs, no keys.</p>
+        <div class="flow">User prompt<br>↓<br>Requirement Analysis → Architecture → Planning<br>↓<br>Code Generation ⇄ Testing &nbsp;(parallel)<br>↓<br>Code Review → Documentation<br>↓<br>Running app · source · tests · docs · LLM trace</div>
+      </div></div>
+    </div>
+  </section>
+</div>
+
+<dialog id="setDlg"><div class="dlg">
+  <h2>LLM settings</h2>
+  <div class="muted small">The agents think with a real open-source LLM served by Ollama, either on a free Google Colab GPU or on this computer. No API keys.</div>
+  <h4>Mode</h4>
+  <label class="opt"><input type="radio" name="mode" value="required"> <b>Require a real LLM</b> <span>Every agent must get its answers from the LLM. The run stops if none is reachable.</span></label>
+  <label class="opt"><input type="radio" name="mode" value="auto"> <b>LLM with offline fallback</b> <span>Uses the LLM; if a step fails, the rule-based engine fills in. Every fallback is shown in the trace.</span></label>
+  <label class="opt"><input type="radio" name="mode" value="off"> <b>Offline engine only</b> <span>No LLM: fast and deterministic, for quick checks.</span></label>
+  <h4>Google Colab GPU (recommended)</h4>
+  <div class="row2"><input id="rurl" placeholder="https://xxxx-xxxx.trycloudflare.com" spellcheck="false"><button class="btn" id="rtest">Test</button></div>
+  <div class="muted small" style="margin-top:6px">Open <code>colab/AMSEA_Colab_LLM.ipynb</code> in Google Colab (File → Upload notebook), choose a T4 GPU runtime, Run all, then paste the URL it prints.</div>
+  <div class="res" id="rres"></div>
+  <label class="small muted">Model on Colab <select class="sel" id="rmodel"><option value="auto">auto (best installed)</option></select></label>
+  <h4>This computer (backup)</h4>
+  <div class="res" id="lres"></div>
+  <div class="rowend"><button class="btn" onclick="setDlg.close()">Cancel</button><button class="go small" id="ssave">Save</button></div>
+</div></dialog>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const AG = {
+  requirements: {t: 'Requirement Analysis', d: 'Functional & non-functional reqs', ph: 'setup'},
+  architecture: {t: 'Architecture', d: 'System & database design', ph: 'setup'},
+  planning: {t: 'Planning', d: 'Milestones & task breakdown', ph: 'setup'},
+  codegen: {t: 'Code Generation', d: 'Backend & frontend code', ph: 'build'},
+  testing: {t: 'Testing', d: 'Unit & integration tests', ph: 'build'},
+  review: {t: 'Code Review', d: 'Errors, vulnerabilities, standards', ph: 'close'},
+  documentation: {t: 'Documentation', d: 'API docs, deployment, reports', ph: 'close'},
+};
+const G = {pid: null, data: null, files: [], events: [], tab: 'app', es: null, timer: null, file: null, doc: null, prov: {}, status: null};
+
+/* ---------------------------------------------------------------- pipeline */
+function nodeHTML(id) {
+  const a = AG[id];
+  return `<div class="node ${a.ph} idle" id="n_${id}"><div class="t"><span>${a.t}<span class="pv" id="p_${id}"></span></span><span class="st" id="s_${id}"></span></div><div class="d" id="d_${id}">${a.d}</div></div>`;
+}
+function drawPipe() {
+  G.prov = {};
+  $('#pipe').innerHTML = `<div class="user-node">User requirements</div><div class="arrow"></div>` +
+    nodeHTML('requirements') + '<div class="arrow"></div>' + nodeHTML('architecture') + '<div class="arrow"></div>' +
+    nodeHTML('planning') + '<div class="arrow"></div><div class="par">' + nodeHTML('codegen') + nodeHTML('testing') +
+    '</div><div class="arrow"></div>' + nodeHTML('review') + '<div class="arrow"></div>' + nodeHTML('documentation') +
+    '<div class="memlabel">◇ shared memory + asynchronous task scheduling</div>';
+}
+function setNode(id, status, ev) {
+  const n = $('#n_' + id); if (!n) return;
+  n.className = `node ${AG[id].ph} ${status}`;
+  $('#s_' + id).innerHTML = status === 'running' ? '<span class="spin"></span>running'
+    : status === 'done' ? `✓ ${ev.seconds}s` : status === 'idle' ? '' : '✕ ' + status;
+  if (ev && (ev.summary || ev.error)) $('#d_' + id).textContent = ev.summary || ev.error;
+}
+function setProv(ev) {
+  (G.prov[ev.agent] = G.prov[ev.agent] || []).push(ev);
+  const list = G.prov[ev.agent], llm = list.some(p => p.source === 'llm'), off = list.some(p => p.source === 'offline');
+  const el = $('#p_' + ev.agent); if (!el) return;
+  const [cls, txt] = llm && !off ? ['llm', '🧠 LLM'] : off && !llm ? ['offline', '⚙ offline'] : llm ? ['mixed', '🧠/⚙ mixed'] : ['', ''];
+  el.className = 'pv ' + cls; el.textContent = txt;
+  el.title = list.map(p => `${p.step}: ${p.source}${p.model ? ' (' + p.model + ')' : ''}`).join('\n');
+}
+
+/* ---------------------------------------------------------------- live LLM panel */
+function llmEvent(ev) {
+  const box = $('#llmlive');
+  if (ev.type === 'llm_start') {
+    $('#livesec').hidden = false;
+    const d = document.createElement('div'); d.className = 'call'; d.id = 'c_' + ev.call;
+    d.innerHTML = `<div class="ch"><span>🧠 <b>${esc((AG[ev.agent] || {}).t || ev.agent)}</b> · ${esc(ev.purpose)}</span><span class="st2"><span class="spin"></span>${esc(ev.model)} · ${esc(ev.where)}</span></div><pre></pre>`;
+    box.prepend(d);
+    while (box.children.length > 4) box.lastChild.remove();
+  } else if (ev.type === 'llm_delta') {
+    const pre = document.querySelector(`#c_${ev.call} pre`);
+    if (pre) { pre.textContent = (pre.textContent + ev.text).slice(-2000); pre.scrollTop = pre.scrollHeight; }
+  } else if (ev.type === 'llm_end') {
+    const st = document.querySelector(`#c_${ev.call} .st2`);
+    if (st) st.innerHTML = ev.status === 'received' ? `✓ ${ev.output_tokens} tokens · ${ev.tps} tok/s · ${ev.seconds}s`
+      : `<span class="err">✗ ${esc(ev.status)}${ev.error ? ': ' + esc(ev.error).slice(0, 80) : ''}</span>`;
+  }
+}
+
+/* ---------------------------------------------------------------- log */
+function logLine(ev) {
+  const L = $('#log'); const d = document.createElement('div');
+  const tm = `<span class="tm">${ev.t.toFixed(2).padStart(7)}s</span> `;
+  if (ev.type === 'log') d.innerHTML = tm + `<span class="ag">${esc(ev.agent)}</span> <span class="${ev.level}">${esc(ev.msg)}</span>`;
+  else if (ev.type === 'memory') d.innerHTML = tm + `<span class="mem">◇ memory.${esc(ev.key)} ← ${esc(ev.author)}</span>`;
+  else if (ev.type === 'agent') d.innerHTML = tm + `<span class="ag">${esc(ev.agent)}</span> <b>${esc(ev.status)}</b>${ev.summary ? ' — ' + esc(ev.summary) : ''}${ev.error ? ' <span class="error">' + esc(ev.error) + '</span>' : ''}`;
+  else if (ev.type === 'llm_end') d.innerHTML = tm + `<span class="ag">${esc(ev.agent)}</span> <span class="lm">🧠 LLM ${esc(ev.status)}: ${ev.prompt_tokens} → ${ev.output_tokens} tokens, ${ev.tps} tok/s, ${ev.seconds}s</span>`;
+  else if (ev.type === 'start') d.innerHTML = tm + `<b>run ${esc(ev.id)}</b> <span class="mem">· LLM: ${esc(ev.llm)}</span>`;
+  else if (ev.type === 'complete') d.innerHTML = tm + `<b style="color:${ev.metrics.success ? 'var(--green)' : 'var(--red)'}">${ev.metrics.success ? 'complete' : 'finished with errors'}</b> in ${ev.metrics.wall_seconds}s`;
+  else return;
+  L.appendChild(d); L.scrollTop = L.scrollHeight;
+}
+function handle(ev, live) {
+  G.events.push(ev);
+  if (ev.type.startsWith('llm_')) { if (live) llmEvent(ev); if (ev.type !== 'llm_end') return; }
+  logLine(ev);
+  if (ev.type === 'start') $('#prompt').value = ev.prompt;
+  if (ev.type === 'agent') setNode(ev.agent, ev.status, ev);
+  if (ev.type === 'provenance') setProv(ev);
+}
+
+/* ---------------------------------------------------------------- run */
+async function startRun() {
+  const prompt = $('#prompt').value.trim();
+  if (prompt.length < 5) { $('#prompt').focus(); return; }
+  $('#go').disabled = true;
+  const r = await fetch('/api/runs', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({prompt})});
+  if (!r.ok) { alert((await r.json()).detail?.[0]?.msg || 'Failed to start'); $('#go').disabled = false; return; }
+  follow((await r.json()).id);
+}
+function follow(id) {
+  if (G.es) G.es.close();
+  G.pid = id; G.events = []; G.data = null; location.hash = id;
+  drawPipe(); $('#log').innerHTML = ''; $('#llmlive').innerHTML = '';
+  $('#phead').hidden = true; $('#tabs').hidden = true;
+  $('#pane').innerHTML = '<div class="empty"><div><h1><span class="spin" style="width:18px;height:18px"></span> Agents at work…</h1><p>Watch the LLM think on the left. Code Generation and Testing run concurrently.</p></div></div>';
+  const t0 = Date.now(); clearInterval(G.timer);
+  G.timer = setInterval(() => $('#clock').textContent = ((Date.now() - t0) / 1000).toFixed(0) + 's', 500);
+  const es = new EventSource(`/api/runs/${id}/events`); G.es = es;
+  es.onmessage = m => {
+    const ev = JSON.parse(m.data); handle(ev, true);
+    if (ev.type === 'complete') { es.close(); clearInterval(G.timer); $('#clock').textContent = ev.metrics.wall_seconds + 's'; $('#go').disabled = false; loadProject(id); loadHistory(); }
+  };
+  es.onerror = () => { es.close(); clearInterval(G.timer); $('#go').disabled = false; if (!G.data) loadProject(id).catch(() => {}); };
+}
+
+async function loadProject(id) {
+  const r = await fetch('/api/projects/' + id); if (!r.ok) return;
+  G.data = await r.json();
+  G.files = await (await fetch(`/api/projects/${id}/files`)).json();
+  if (!G.events.length) {  // restored project: replay its recorded events for pipeline, log and timeline
+    drawPipe(); $('#log').innerHTML = '';
+    const txt = await (await fetch(`/api/runs/${id}/events`)).text();
+    txt.split('\n').filter(l => l.startsWith('data: ')).forEach(l => {
+      const ev = JSON.parse(l.slice(6)); handle(ev, false);
+      if (ev.type === 'complete') $('#clock').textContent = ev.metrics.wall_seconds + 's';
+    });
+  }
+  const D = G.data, s = D.requirements, m = D.metrics || {};
+  $('#phead').hidden = false;
+  if (!s || !D.codeArtifacts) {   // the run stopped early (e.g. no LLM reachable)
+    $('#tabs').hidden = true; $('#pname').textContent = 'Run did not finish';
+    $('#psub').textContent = m.llm ? 'LLM: ' + m.llm : '';
+    $('#openApp').hidden = $('#dl').hidden = true;
+    $('#pane').innerHTML = `<div class="pad"><h2 class="h">The run stopped</h2><table class="t">${Object.entries(m.errors || {}).map(([a, e]) => `<tr><td><b>${esc(a)}</b></td><td class="err">${esc(e)}</td></tr>`).join('')}</table>
+      <p>If no LLM was reachable: start the Colab notebook and paste its URL, or start Ollama on this computer. Then try again.</p><button class="go small" onclick="openSettings()">Open LLM settings</button></div>`;
+    return;
+  }
+  $('#openApp').hidden = $('#dl').hidden = false;
+  const tr = D.testResults || {}, rv = D.review || {}, st = m.llm_stats || {};
+  $('#tabs').hidden = false;
+  $('#pname').textContent = `${s.spec.emoji} ${s.project_name}`;
+  $('#psub').textContent = `${tr.passed}/${tr.total} tests passing · review ${String(rv.verdict || '').replace('_', ' ')} (${rv.score}/100) · built in ${m.wall_seconds}s` +
+    (st.calls ? ` · 🧠 ${st.accepted}/${st.calls} LLM calls accepted (${st.model} · ${st.where})` : ' · offline engine');
+  $('#openApp').href = `/preview/${id}/`; $('#dl').href = `/api/projects/${id}/download`;
+  const tabs = [['app', 'Live app'], ['code', 'Code', G.files.length], ['srs', 'Requirements', s.functional.length], ['arch', 'Architecture'],
+    ['plan', 'Plan', (D.taskList || {}).task_count], ['tests', 'Tests', `${tr.passed}/${tr.total}`], ['review', 'Review', (rv.findings || []).length],
+    ['docs', 'Docs', (D.docs?.files || []).length], ['llm', '🧠 LLM trace', (D.llmTrace || []).length], ['metrics', 'Metrics']];
+  $('#tabs').innerHTML = tabs.map(([k, l, c]) => `<button data-k="${k}" class="${k === G.tab ? 'on' : ''}">${l}${c != null ? `<span class="c">${esc(c)}</span>` : ''}</button>`).join('');
+  $('#tabs').querySelectorAll('button').forEach(b => b.onclick = () => showTab(b.dataset.k));
+  showTab(G.tab);
+}
+
+/* ---------------------------------------------------------------- tabs */
+function showTab(k) {
+  G.tab = k;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.k === k));
+  const P = $('#pane'), D = G.data;
+  const V = {app: tabApp, code: tabCode, srs: tabSrs, arch: tabArch, plan: tabPlan, tests: tabTests, review: tabReview, docs: tabDocs, llm: tabLLM, metrics: tabMetrics};
+  P.innerHTML = ''; (V[k] || tabApp)(P, D);
+}
+function tabApp(P) { P.innerHTML = `<iframe src="/preview/${G.pid}/" title="Generated application"></iframe>`; }
+
+async function tabCode(P, D) {
+  const v = (D.codeArtifacts.llm_code || {}).validator;
+  P.innerHTML = `<div class="codewrap">${v ? `<div class="banner">🧠 <code>${esc(v.function)}()</code> in backend/app.py was written by <b>${esc(v.model)}</b> (highlighted) — rules: ${v.rules.map(esc).join('; ')}</div>` : ''}<div class="code" style="flex:1;min-height:0"><div class="tree" id="tree"></div><pre class="src" id="src"></pre></div></div>`;
+  let last = '';
+  $('#tree').innerHTML = G.files.map(f => {
+    const dir = f.path.includes('/') ? f.path.split('/').slice(0, -1).join('/') + '/' : '';
+    const head = dir !== last ? `<div class="dir">${esc(dir || './')}</div>` : ''; last = dir;
+    return head + `<div data-p="${esc(f.path)}" title="${esc(f.path)}">${esc(f.path.split('/').pop())}</div>`;
+  }).join('');
+  $('#tree').querySelectorAll('[data-p]').forEach(d => d.onclick = () => openFile(d.dataset.p));
+  openFile(G.file && G.files.some(f => f.path === G.file) ? G.file : 'backend/app.py');
+}
+async function openFile(p) {
+  G.file = p;
+  document.querySelectorAll('#tree [data-p]').forEach(d => d.classList.toggle('on', d.dataset.p === p));
+  const txt = await (await fetch(`/api/projects/${G.pid}/file?path=${encodeURIComponent(p)}`)).text();
+  const lang = p.endsWith('.py') ? 'py' : p.endsWith('.html') ? 'html' : p.endsWith('.md') ? 'md' : 'txt';
+  const v = (G.data.codeArtifacts.llm_code || {}).validator;
+  const lines = txt.split('\n');
+  let a = -1, b = -1;
+  if (v && p === 'backend/app.py') {   // highlight the LLM-written function
+    a = lines.findIndex(l => l.startsWith('def ' + v.function + '('));
+    if (a >= 0) { b = a + 1; while (b < lines.length && (lines[b].startsWith(' ') || lines[b] === '')) b++; while (b > a && lines[b - 1] === '') b--; }
+  }
+  $('#src').innerHTML = highlight(txt, lang).split('\n').map((l, i) => `<span class="l${i >= a && i < b ? ' ai' : ''}">${l || ' '}</span>`).join('');
+}
+function highlight(src, lang) {
+  if (lang === 'txt' || lang === 'md') return esc(src);
+  const KW = lang === 'py' ? 'def|class|return|if|elif|else|for|while|in|not|and|or|import|from|as|with|try|except|finally|raise|None|True|False|is|lambda|yield|async|await|pass|global|nonlocal'
+    : 'const|let|var|function|return|if|else|for|of|in|new|try|catch|finally|throw|async|await|null|true|false|typeof|this|class';
+  const re = new RegExp([
+    lang === 'py' ? '("""[\\s\\S]*?"""|\'\'\'[\\s\\S]*?\'\'\')' : '(<!--[\\s\\S]*?-->)',
+    lang === 'py' ? '(#[^\\n]*)' : '(\\/\\/[^\\n]*)',
+    '(f?"(?:\\\\.|[^"\\\\\\n])*"|f?\'(?:\\\\.|[^\'\\\\\\n])*\'|`(?:\\\\.|[^`\\\\])*`)',
+    lang === 'py' ? '(@[\\w.]+)' : '(<\\/?[a-zA-Z][\\w-]*|\\/?>)',
+    `\\b(${KW})\\b`, '\\b(\\d+(?:\\.\\d+)?)\\b'].join('|'), 'g');
+  let out = '', i = 0, m;
+  while ((m = re.exec(src))) {
+    out += esc(src.slice(i, m.index));
+    const cls = m[1] ? (lang === 'py' ? 's' : 'cm') : m[2] ? 'cm' : m[3] ? 's' : m[4] ? (lang === 'py' ? 'dec' : 'tg') : m[5] ? 'k' : 'n';
+    out += m[0].split('\n').map(x => `<span class="${cls}">${esc(x)}</span>`).join('\n');
+    i = re.lastIndex;
+  }
+  return out + esc(src.slice(i));
+}
+
+function srcPill(s) { return s ? `<span class="pill ${s === 'llm' ? 'llm' : s === 'offline' ? 'offline' : 'static'}">${esc(s)}</span>` : ''; }
+function tabSrs(P, D) {
+  const s = D.requirements;
+  P.innerHTML = `<div class="pad">
+    <h2 class="h">Software Requirements Specification</h2><p>${esc(s.summary)}</p>
+    <div class="kpis"><div class="kpi"><b>${s.functional.length}</b><span>functional requirements</span></div><div class="kpi"><b>${s.non_functional.length}</b><span>non-functional requirements</span></div>
+    <div class="kpi"><b>${s.actors.length}</b><span>actors</span></div><div class="kpi"><b>${s.business_rules.length}</b><span>business rules</span></div></div>
+    <h2 class="h">Objectives</h2><ul>${s.objectives.map(o => `<li>${esc(o)}</li>`).join('')}</ul>
+    <h2 class="h">Functional requirements</h2><table class="t"><tr><th>ID</th><th>Requirement</th><th>Priority</th><th>Source</th></tr>${s.functional.map(r => `<tr><td><code>${r.id}</code></td><td>${esc(r.text)}</td><td><span class="pill ${r.priority}">${r.priority}</span></td><td>${srcPill(r.source)}</td></tr>`).join('')}</table>
+    <h2 class="h">Non-functional requirements</h2><table class="t"><tr><th>ID</th><th>Category</th><th>Requirement</th><th>Source</th></tr>${s.non_functional.map(r => `<tr><td><code>${r.id}</code></td><td><b>${esc(r.category)}</b></td><td>${esc(r.text)}</td><td class="muted">${esc(r.source)}</td></tr>`).join('')}</table>
+    <h2 class="h">Business rules</h2><ul>${s.business_rules.map(o => `<li>${esc(o)}</li>`).join('')}</ul>
+    <h2 class="h">Data model designed for this idea</h2><table class="t"><tr><th>Field</th><th>Type</th><th>Label</th><th>Role</th></tr>${s.spec.entity.fields.map(f => `<tr><td><code>${esc(f.name)}</code></td><td>${esc(f.type)}</td><td>${esc(f.label)}</td><td class="muted">${f.name === s.spec.entity.title ? 'title' : f.name === s.spec.entity.category ? 'category' : f.name === s.spec.entity.price ? 'price' : f.name === s.spec.entity.capacity ? 'capacity' : ''}</td></tr>`).join('')}</table>
+    <h2 class="h">Actors</h2><table class="t">${s.actors.map(a => `<tr><td><b>${esc(a.name)}</b></td><td>${esc(a.description)}</td></tr>`).join('')}</table>
+    <h2 class="h">Scope</h2><table class="t"><tr><th>In scope</th><th>Out of scope</th></tr><tr><td>${s.scope.in.map(esc).join('<br>')}</td><td class="muted">${s.scope.out.map(esc).join('<br>')}</td></tr></table>
+    <h2 class="h">Assumptions: ambiguity resolved by inference</h2><ul>${s.assumptions.map(o => `<li>${esc(o)}</li>`).join('')}</ul>
+    <h2 class="h">Constraints</h2><ul>${s.constraints.map(o => `<li>${esc(o)}</li>`).join('')}</ul></div>`;
+}
+
+function tabArch(P, D) {
+  const a = D.architecture;
+  P.innerHTML = `<div class="pad"><h2 class="h">System architecture</h2><p><b>${esc(a.style)}</b></p>${a.rationale ? `<div class="note">${esc(a.rationale)}</div>` : ''}
+    <table class="t"><tr><th>Component</th><th>Technology</th><th>Responsibility</th></tr>${a.components.map(c => `<tr><td><b>${esc(c.name)}</b></td><td>${esc(c.tech)}</td><td>${esc(c.responsibility)}</td></tr>`).join('')}</table>
+    <h2 class="h">Database schema</h2><div class="er">${a.database.tables.map(t => `<div class="ent"><h5>${esc(t.name)}</h5>${t.columns.map(([c, ty, n]) => `<div><span>${esc(c)}</span><i title="${esc(n)}">${esc(ty)}${/PK/.test(n) ? ' 🔑' : /FK/.test(n) ? ' 🔗' : ''}</i></div>`).join('')}</div>`).join('')}</div>
+    <p class="muted">Relations: ${a.database.relations.map(([x, y, k]) => `<code>${esc(x)}</code> → <code>${esc(y)}</code> (${esc(k)})`).join(' · ')}</p>
+    ${(a.database.indexes || []).length ? `<h2 class="h">Indexes chosen (created in the generated SQL)</h2><table class="t"><tr><th>Table</th><th>Column</th><th>Why</th></tr>${a.database.indexes.map(i => `<tr><td><code>${esc(i.table)}</code></td><td><code>${esc(i.column)}</code></td><td>${esc(i.reason)}</td></tr>`).join('')}</table>` : ''}
+    <h2 class="h">REST API contract</h2><table class="t"><tr><th>Method</th><th>Path</th><th>Access</th><th>Purpose</th></tr>${a.api.map(e => `<tr><td><span class="pill ${e.method}">${e.method}</span></td><td><code>${esc(e.path)}</code></td><td>${esc(e.auth)}</td><td>${esc(e.description)}</td></tr>`).join('')}</table>
+    ${(a.threats || []).length ? `<h2 class="h">Threat model</h2><table class="t"><tr><th>Threat</th><th>Mitigation</th></tr>${a.threats.map(t => `<tr><td><b>${esc(t.threat)}</b></td><td>${esc(t.mitigation)}</td></tr>`).join('')}</table>` : ''}
+    <h2 class="h">Security controls</h2><ul>${a.security.map(s => `<li>${esc(s)}</li>`).join('')}</ul>
+    ${(a.scalability || []).length ? `<h2 class="h">Scalability</h2><ul>${a.scalability.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
+    <h2 class="h">Tech stack</h2><table class="t">${Object.entries(a.tech_stack).map(([k, v]) => `<tr><td><b>${esc(k)}</b></td><td>${esc(v)}</td></tr>`).join('')}</table></div>`;
+}
+
+function tabPlan(P, D) {
+  const p = D.taskList;
+  P.innerHTML = `<div class="pad"><h2 class="h">Development plan</h2>
+    <div class="kpis"><div class="kpi"><b>${p.milestones.length}</b><span>milestones</span></div><div class="kpi"><b>${p.task_count}</b><span>tasks</span></div><div class="kpi"><b>${p.total_estimate_h}h</b><span>estimated effort</span></div><div class="kpi ${(p.untraced || []).length ? '' : 'good'}"><b>${p.requirements_traced.length}</b><span>requirements traced to tasks</span></div></div>
+    ${(p.untraced || []).length ? `<p class="muted">Not traced to a task: ${p.untraced.join(', ')}</p>` : ''}
+    ${p.milestones.map(m => `<div class="ms"><h4><span>${m.id} · ${esc(m.name)}</span><span class="muted" style="font-weight:400">${esc(m.phase)}</span></h4>
+      <table class="t" style="margin:0"><tr><th>Task</th><th>Title</th><th>Owner agent</th><th>Est.</th><th>Requirements</th><th>Depends on</th></tr>${m.tasks.map(t => `<tr><td><code>${t.id}</code></td><td>${esc(t.title)}</td><td>${esc(t.owner)}</td><td>${t.estimate_h}h</td><td class="muted">${t.requirements.join(', ') || '–'}</td><td class="muted">${t.depends_on.join(', ') || '–'}</td></tr>`).join('')}</table></div>`).join('')}</div>`;
+}
+
+function tabTests(P, D) {
+  const r = D.testResults || {}, art = D.testArtifacts || {}, cases = r.cases || [];
+  const kinds = k => cases.filter(c => c.kind === k).length;
+  P.innerHTML = `<div class="pad"><h2 class="h">Test execution</h2>
+    <div class="kpis"><div class="kpi ${r.failed || r.errors ? 'bad' : 'good'}"><b>${r.passed}/${r.total}</b><span>tests passing</span></div><div class="kpi"><b>${kinds('unit')}</b><span>unit tests</span></div><div class="kpi"><b>${kinds('integration')}</b><span>integration tests</span></div><div class="kpi ai"><b>${kinds('llm-edge')}</b><span>edge-case tests designed by the LLM</span></div><div class="kpi"><b>${r.seconds}s</b><span>execution time</span></div></div>
+    ${cases.filter(c => c.outcome !== 'passed').map(c => `<details class="fail" open><summary><b>${esc(c.name)}</b> — ${esc(c.outcome)}</summary><pre>${esc(c.message)}</pre></details>`).join('')}
+    ${(art.plan || []).length ? `<h2 class="h">Test plan (written by the LLM)</h2><table class="t"><tr><th>Requirement</th><th>Type</th><th>Scenario</th></tr>${art.plan.map(p => `<tr><td><code>${esc(p.requirement)}</code></td><td>${esc(p.type)}</td><td>${esc(p.scenario)}</td></tr>`).join('')}</table>` : ''}
+    <h2 class="h">Results</h2><table class="t"><tr><th>#</th><th>Test</th><th>Type</th><th>Verifies</th><th>Time</th><th>Result</th></tr>${cases.map((c, i) => `<tr><td>${i + 1}</td><td><code>${esc(c.name)}</code>${c.description ? `<div class="muted small">${esc(c.description)}</div>` : ''}</td><td><span class="pill ${c.kind}">${c.kind === 'llm-edge' ? '🧠 edge' : c.kind}</span></td><td class="muted">${c.covers.join(', ')}</td><td class="muted">${(c.time * 1000).toFixed(0)}ms</td><td><span class="pill ${c.outcome === 'passed' ? 'pass' : 'fail'}">${c.outcome}</span></td></tr>`).join('')}</table>
+    <p class="muted">The Testing agent wrote these from the API contract while the Code Generation agent was still writing the code. Edge-case inputs come from the LLM; their pass/fail rule is fixed (HTTP 201 or 422, never a crash, accepted data reads back unchanged).</p></div>`;
+}
+
+function tabReview(P, D) {
+  const v = D.review || {}, m = v.metrics || {};
+  const order = ['high', 'medium', 'low', 'info'];
+  P.innerHTML = `<div class="pad"><h2 class="h">Code review</h2>
+    <div style="display:flex;align-items:center;margin:6px 0 18px"><span class="score">${v.score}</span><span class="muted" style="margin:14px 0 0 4px">/100</span><span class="verdict ${v.verdict}">${String(v.verdict).replace('_', ' ').toUpperCase()}</span></div>
+    ${v.llm ? `<div class="note">🧠 <b>${esc(v.llm.model)}</b>: ${esc(v.llm.summary)}${v.llm.strengths.length ? `<br><span class="muted">Strengths: ${v.llm.strengths.map(esc).join(' · ')}</span>` : ''}</div>` : ''}
+    <div class="kpis">${order.map(s => `<div class="kpi"><b>${v.by_severity?.[s] ?? 0}</b><span>${s} severity</span></div>`).join('')}<div class="kpi"><b>${m.docstring_coverage}%</b><span>docstring coverage</span></div><div class="kpi"><b>${m.requirements_verified}/${m.requirements_total}</b><span>requirements verified</span></div></div>
+    <h2 class="h">Findings</h2>${(v.findings || []).length ? `<table class="t"><tr><th>Severity</th><th>Source</th><th>Category</th><th>Location</th><th>Issue</th><th>Suggestion</th></tr>${[...v.findings].sort((a, b) => order.indexOf(a.severity) - order.indexOf(b.severity)).map(f => `<tr><td><span class="pill ${f.severity}">${f.severity}</span></td><td><span class="pill ${f.source || 'static'}">${f.source === 'llm' ? '🧠 llm' : esc(f.source || 'static')}</span></td><td>${esc(f.category)}</td><td><code>${esc(f.file)}:${f.line}</code></td><td>${esc(f.message)}</td><td class="muted">${esc(f.suggestion)}</td></tr>`).join('')}</table>` : '<p>No issues found.</p>'}
+    <p class="muted small">${esc(v.gate || '')}</p>
+    <h2 class="h">Checks performed</h2><ul>${(v.checks || []).map(c => `<li>${esc(c)}</li>`).join('')}</ul></div>`;
+}
+
+async function tabDocs(P, D) {
+  const files = D.docs?.files || [];
+  G.doc = files.includes(G.doc) ? G.doc : files[0];
+  P.innerHTML = `<div class="pad"><div class="docnav">${files.map(f => `<button data-f="${esc(f)}" class="${f === G.doc ? 'on' : ''}">${esc(f)}</button>`).join('')}</div><div class="md" id="md"></div></div>`;
+  P.querySelectorAll('.docnav button').forEach(b => b.onclick = () => { G.doc = b.dataset.f; tabDocs(P, D); });
+  const txt = await (await fetch(`/api/projects/${G.pid}/file?path=${encodeURIComponent(G.doc)}`)).text();
+  $('#md').innerHTML = md(txt);
+}
+function md(src) {
+  const inline = s => esc(s).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|\W)_([^_]+)_(\W|$)/g, '$1<i>$2</i>$3');
+  const lines = src.split('\n'); let out = '', i = 0;
+  while (i < lines.length) {
+    const l = lines[i];
+    if (l.startsWith('```')) { const buf = []; i++; while (i < lines.length && !lines[i].startsWith('```')) buf.push(lines[i++]); i++; out += `<pre><code>${esc(buf.join('\n'))}</code></pre>`; continue; }
+    if (/^#{1,6} /.test(l)) { const n = l.match(/^#+/)[0].length; out += `<h${n}>${inline(l.slice(n + 1))}</h${n}>`; i++; continue; }
+    if (l.startsWith('|')) { const rows = []; while (i < lines.length && lines[i].startsWith('|')) rows.push(lines[i++]);
+      const cells = r => r.replace(/^\||\|$/g, '').split('|').map(c => c.trim());
+      out += '<table>' + rows.filter(r => !/^\|[\s:|-]+\|$/.test(r)).map((r, k) => `<tr>${cells(r).map(c => k ? `<td>${inline(c)}</td>` : `<th>${inline(c)}</th>`).join('')}</tr>`).join('') + '</table>'; continue; }
+    if (/^\s*([-*]|\d+\.) /.test(l)) { const ordered = /^\s*\d+\. /.test(l); let b = ordered ? '<ol>' : '<ul>'; while (i < lines.length && /^\s*([-*]|\d+\.) /.test(lines[i])) b += `<li>${inline(lines[i++].replace(/^\s*([-*]|\d+\.) /, ''))}</li>`; out += b + (ordered ? '</ol>' : '</ul>'); continue; }
+    if (l.startsWith('> ')) { let b = ''; while (i < lines.length && lines[i].startsWith('>')) b += inline(lines[i++].replace(/^> ?/, '')) + ' '; out += `<blockquote>${b}</blockquote>`; continue; }
+    if (l.trim()) out += `<p>${inline(l)}</p>`;
+    i++;
+  }
+  return out;
+}
+
+function pretty(t) { try { return JSON.stringify(JSON.parse(t), null, 2); } catch (e) { return t; } }
+function tabLLM(P, D) {
+  const tr = D.llmTrace || [], st = D.metrics.llm_stats || {}, prov = D.provenance || [];
+  if (!tr.length) { P.innerHTML = `<div class="pad"><h2 class="h">No LLM calls in this run</h2><p class="muted">This project was built with the offline engine (LLM mode: ${esc(st.mode || 'off')}). Open LLM settings to connect a model.</p></div>`; return; }
+  P.innerHTML = `<div class="pad"><h2 class="h">LLM trace: every call the agents made to the model</h2>
+    <div class="kpis"><div class="kpi ai"><b>${esc(st.model)}</b><span>model · ${esc(st.where)}</span></div><div class="kpi good"><b>${st.accepted}/${st.calls}</b><span>answers accepted after validation</span></div><div class="kpi"><b>${st.prompt_tokens}</b><span>prompt tokens read</span></div><div class="kpi"><b>${st.output_tokens}</b><span>tokens generated</span></div><div class="kpi"><b>${st.tokens_per_s}</b><span>tokens / second</span></div><div class="kpi"><b>${st.llm_seconds}s</b><span>time in the LLM</span></div></div>
+    <h2 class="h">What each agent's LLM produced</h2><table class="t"><tr><th>Agent</th><th>Step</th><th>Produced by</th></tr>${prov.map(p => `<tr><td>${esc((AG[p.agent] || {}).t || p.agent)}</td><td>${esc(p.step)}</td><td><span class="pill ${p.source}">${p.source === 'llm' ? '🧠 ' + esc(p.model) : esc(p.source)}</span></td></tr>`).join('')}</table>
+    <h2 class="h">Calls: open one to see the exact prompt and the raw response</h2>
+    ${tr.map((c, i) => `<details class="call2"><summary><span class="pill ${esc(c.status)}">${esc(c.status)}</span> <b>${esc((AG[c.agent] || {}).t || c.agent)}</b> · ${esc(c.purpose)} <span class="muted">· ${esc(c.model)} @ ${esc(c.where)} · ${c.prompt_tokens} → ${c.output_tokens} tokens · ${c.tokens_per_s} tok/s · ${c.seconds}s</span></summary>
+      ${c.error ? `<p class="err">${esc(c.error)}</p>` : ''}
+      <h5>System prompt (agent role)</h5><pre>${esc(c.system)}</pre><h5>User prompt (task + context from shared memory)</h5><pre>${esc(c.user)}</pre><h5>Model response</h5><pre>${esc(pretty(c.response))}</pre></details>`).join('')}</div>`;
+}
+
+function tabMetrics(P, D) {
+  const m = D.metrics, ev = G.events, st = m.llm_stats || {};
+  const spans = {};
+  ev.filter(e => e.type === 'agent').forEach(e => { spans[e.agent] = spans[e.agent] || {}; if (e.status === 'running') spans[e.agent].s = e.t; else spans[e.agent].e = e.t; });
+  const t0 = Math.min(...Object.values(spans).map(s => s.s ?? Infinity));
+  const t1 = Math.max(...Object.values(spans).map(s => s.e ?? 0));
+  const W = Math.max(t1 - t0, 0.001);
+  const col = {setup: 'var(--violet)', build: 'var(--green)', close: 'var(--orange)'};
+  const gantt = Object.keys(AG).map(id => { const s = spans[id] || {}; const l = ((s.s - t0) / W) * 100, w = ((s.e - s.s) / W) * 100;
+    return `<div class="g-row"><span class="nm">${AG[id].t}</span><div class="g-track">${isFinite(l) ? `<div class="g-bar" style="left:${l}%;width:${Math.max(w, 0.4)}%;background:${col[AG[id].ph]}"></div>` : ''}</div><span class="sec2">${m.per_agent[id]}s</span></div>`; }).join('');
+  P.innerHTML = `<div class="pad"><h2 class="h">Execution metrics</h2>
+    <div class="kpis"><div class="kpi good"><b>${m.wall_seconds}s</b><span>wall-clock time</span></div><div class="kpi"><b>${m.sequential_seconds}s</b><span>total agent time</span></div><div class="kpi good"><b>${m.parallel_speedup}×</b><span>concurrency (agent time / wall)</span></div><div class="kpi"><b>${D.codeArtifacts.loc}</b><span>lines generated</span></div><div class="kpi"><b>${Object.values(m.status).filter(s => s === 'done').length}/7</b><span>agents completed</span></div></div>
+    ${st.calls ? `<div class="kpis"><div class="kpi ai"><b>${st.calls}</b><span>LLM calls (${st.accepted} accepted)</span></div><div class="kpi ai"><b>${st.output_tokens}</b><span>tokens generated</span></div><div class="kpi ai"><b>${st.tokens_per_s} tok/s</b><span>${esc(st.model)} · ${esc(st.where)}</span></div><div class="kpi ai"><b>${st.llm_seconds}s</b><span>spent in the LLM</span></div></div>` : ''}
+    <h2 class="h">Agent timeline</h2><div class="gantt">${ev.length ? gantt : '<p class="muted">Timeline available after a run.</p>'}<p class="muted" style="margin:10px 0 0;font-size:12px">Overlapping bars = agents running concurrently (asynchronous scheduler). Code Generation and Testing share the parallel build phase.</p></div>
+    <h2 class="h">Shared-memory writes</h2><table class="t"><tr><th>Time</th><th>Section</th><th>Written by</th></tr>${ev.filter(e => e.type === 'memory').map(e => `<tr><td class="muted">${e.t.toFixed(3)}s</td><td><code>${esc(e.key)}</code></td><td>${esc(e.author)}</td></tr>`).join('')}</table>
+    <p class="muted">LLM: ${esc(m.llm)}</p></div>`;
+}
+
+/* ---------------------------------------------------------------- LLM settings */
+function setBadge(s) {
+  G.status = s; const b = $('#llm');
+  if (s.mode === 'off') { b.className = 'badge'; b.textContent = '⚙ Offline engine'; }
+  else if (s.available) { b.className = 'badge ok'; b.textContent = '🧠 ' + s.describe; }
+  else { b.className = 'badge bad'; b.textContent = '⚠ No LLM reachable'; }
+  $('#llmwarn').hidden = !(s.mode === 'required' && !s.available);
+}
+function fillModels(sel, models, current) {
+  const opts = ['auto', ...models.filter(m => !/embed/.test(m))];
+  if (current && !opts.includes(current)) opts.push(current);
+  sel.innerHTML = opts.map(m => `<option value="${esc(m)}" ${m === current ? 'selected' : ''}>${m === 'auto' ? 'auto (best installed)' : esc(m)}</option>`).join('');
+}
+async function openSettings() {
+  setDlg.showModal();
+  $('#rres').textContent = ''; $('#lres').innerHTML = '<span class="spin"></span> checking…';
+  const info = await (await fetch('/api/info?refresh=true')).json();
+  const s = info.settings, st = info.llm_status; setBadge(st);
+  document.querySelectorAll('input[name=mode]').forEach(r => r.checked = r.value === s.mode);
+  $('#rurl').value = s.remote_url || '';
+  const remote = (st.endpoints || []).find(e => e.kind !== 'local'), local = (st.endpoints || []).find(e => e.kind === 'local');
+  fillModels($('#rmodel'), remote ? remote.models : [], s.remote_model);
+  if (remote) $('#rres').innerHTML = remote.model ? `<span class="okc">✓ connected · ${esc(remote.model)} · ${remote.latency_ms} ms</span>` : `<span class="err">✗ ${esc(remote.error)}</span>`;
+  $('#lres').innerHTML = local ? (local.model ? `<span class="okc">✓ Ollama ${esc(local.version)} running here · <b>${esc(local.model)}</b> (CPU; slower than Colab)</span>` : `<span class="err">✗ ${esc(local.error)}</span>`)
+    : '<span class="muted">not checked (offline mode, or Colab was used first)</span>';
+}
+async function testRemote() {
+  const url = $('#rurl').value.trim(); if (!url) { $('#rurl').focus(); return; }
+  $('#rres').innerHTML = '<span class="spin"></span> contacting Colab and loading the model (first time ≈ 10-40 s)…';
+  try {
+    const r = await (await fetch('/api/llm/test', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({url, model: $('#rmodel').value})})).json();
+    if (!r.reachable) { $('#rres').innerHTML = `<span class="err">✗ ${esc(r.error)}: is the Colab notebook still running? Is the URL exact?</span>`; return; }
+    fillModels($('#rmodel'), r.models, r.model || $('#rmodel').value);
+    $('#rres').innerHTML = r.model ? `<span class="okc">✓ reachable (${r.latency_ms} ms) · Ollama ${esc(r.version)} · <b>${esc(r.model)}</b>` +
+      (r.gpu_percent != null ? ` · ${r.gpu_percent}% on GPU` : '') + (r.warmup_seconds != null ? ` · loaded in ${r.warmup_seconds}s` : '') + '</span>' +
+      (r.error ? ` <span class="err">${esc(r.error)}</span>` : '') : `<span class="err">✗ ${esc(r.error)}</span>`;
+  } catch (e) { $('#rres').innerHTML = `<span class="err">✗ ${esc(e.message)}</span>`; }
+}
+async function saveSettings() {
+  const mode = (document.querySelector('input[name=mode]:checked') || {}).value || 'required';
+  const r = await fetch('/api/settings', {method: 'POST', headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({mode, remote_url: $('#rurl').value.trim(), remote_model: $('#rmodel').value})});
+  const j = await r.json();
+  if (!r.ok) { $('#rres').innerHTML = `<span class="err">${esc(j.detail)}</span>`; return; }
+  setBadge(j.llm_status); setDlg.close();
+}
+
+/* ---------------------------------------------------------------- boot */
+async function loadHistory() {
+  const list = await (await fetch('/api/projects')).json();
+  $('#hist').innerHTML = '<option value="">Previous projects…</option>' + list.map(p => `<option value="${esc(p.id)}">${p.llm_used ? '🧠' : '⚙'} ${esc(p.name)} — ${esc(p.prompt.slice(0, 40))}${p.success === false ? ' (failed)' : ''}</option>`).join('');
+}
+$('#hist').onchange = e => { if (e.target.value) { G.events = []; G.pid = e.target.value; location.hash = G.pid; loadProject(G.pid); } };
+$('#go').onclick = startRun;
+$('#llm').onclick = openSettings;
+$('#rtest').onclick = testRemote;
+$('#ssave').onclick = saveSettings;
+$('#prompt').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) startRun(); });
+(async () => {
+  drawPipe();
+  const info = await (await fetch('/api/info')).json();
+  setBadge(info.llm_status);
+  $('#examples').innerHTML = info.examples.map(e => `<button title="${esc(e)}">${esc(e.split(' ').slice(0, 4).join(' '))}…</button>`).join('');
+  $('#examples').querySelectorAll('button').forEach((b, i) => b.onclick = () => { $('#prompt').value = info.examples[i]; });
+  loadHistory();
+  const [h, tab] = location.hash.slice(1).split('/');
+  if (h === 'settings') { openSettings(); return; }
+  if (tab) G.tab = tab;
+  if (h) { G.pid = h; loadProject(h); }
+})();
+</script>
+</body>
+</html>
