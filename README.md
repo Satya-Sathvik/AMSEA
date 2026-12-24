@@ -8,7 +8,7 @@ It needs **no paid LLMs and no API keys**. The model runs free on a Google Colab
 
 ## 1. Run it
 
-**Windows:** double-click `run.bat`. The first run creates a virtual environment and installs four packages. After that it opens http://localhost:8000.
+**Windows:** double-click `run.bat`. The first run creates a virtual environment and installs four packages. After that it opens http://localhost:8000. Press **Get Started** there to open the workspace, or go straight to http://localhost:8000/app.
 
 **Manual:**
 ```bash
@@ -32,32 +32,34 @@ pytest -q tests/
 
 ## 2. Connect the LLM (free)
 
-The badge at the top right of the dashboard shows which model the agents will use. Click it to open **LLM settings**.
+The workspace shows the connected model at the top right and at the bottom of the sidebar. Click either one to open **Model settings**. Until a model answers, **Start Building** stays disabled and the page explains what to do.
 
 ### Option A (recommended): a free GPU on Google Colab
 1. Go to https://colab.research.google.com, then **File → Upload notebook**, and choose `colab/AMSEA_Colab_LLM.ipynb`.
 2. Click **Runtime → Change runtime type → T4 GPU**, then **Runtime → Run all**. The first time takes 3–5 minutes.
 3. Copy the `https://….trycloudflare.com` URL the notebook prints.
-4. In AMSEA, open LLM settings, paste the URL, click **Test**, then **Save**.
+4. In AMSEA, open Model settings, paste the URL, click **Test Connection**, then **Save changes**.
 
-This runs **Qwen2.5-Coder 7B** on an NVIDIA T4. A full project takes roughly 1–2 minutes.
+This runs **Qwen2.5-Coder 7B** on an NVIDIA T4. That setup has not been timed for this project, so no build time is promised here.
 
 Things to know:
 - A Colab session ends after about 90 minutes idle (12 hours maximum), and the URL changes each time.
 - Free GPUs aren't always available.
 - Anyone who has the URL can use your model while the session runs.
 
-### Option B (built in): this computer
-Ollama is installed locally with `qwen2.5-coder:1.5b` as a backup. AMSEA uses it automatically when Colab isn't connected. It runs on the CPU at about 12 tokens/s, so a full project takes roughly 8–10 minutes.
+### Option B: this computer
+1. Install [Ollama](https://ollama.com/download) and start it.
+2. Run `ollama pull qwen2.5-coder:1.5b`. This model suits a laptop without a GPU.
+3. AMSEA finds it by itself at `http://127.0.0.1:11434` and uses it whenever Colab isn't connected.
 
-To use another model: `ollama pull <model>`, then pick it in LLM settings.
+In the recorded runs this model wrote about 12 tokens/s on a laptop CPU, and a full project took 8–10 minutes. To use another model: `ollama pull <model>`, then pick it in Model settings.
 
 ### Modes
 
 | Mode | Behaviour |
 |---|---|
-| **Require a real LLM** (default) | Every agent must get its answer from the LLM. If no model is reachable, the run stops with a clear message. |
-| **LLM with offline fallback** | Uses the LLM. If a step fails, the rule-based offline engine fills in that step, and the fallback is shown in the trace. |
+| **Require a model** (default) | Every agent must get its answer from the LLM. If no model is reachable, the run stops with a clear message. |
+| **Use the offline engine as a backup** | Uses the LLM. If a step fails, the rule-based offline engine fills in that step, and the fallback is shown in the trace. |
 | **Offline engine only** | No LLM at all. Fast and deterministic, useful for quick checks. |
 
 ---
@@ -80,29 +82,31 @@ The framework layer of the generated app (authentication, database, CRUD, transa
 
 ### Proving it uses a real LLM
 
-- **Live:** while agents work, the left panel streams the model's output token by token.
-- **🧠 LLM trace tab:** every call with its exact system prompt, its user prompt (context from shared memory), the raw model response, token counts, speed, and whether the answer was accepted or rejected.
-- **Badges:** each agent card shows **🧠 LLM**, or **⚙ offline** if it used the offline engine.
+- **Live build:** the centre panel shows the model's answer token by token, with the name of the agent that asked. **Raw** shows the exact text.
+- **LLM trace:** every call with its exact system prompt, its user prompt (context from shared memory), the raw model response, token counts, speed, and whether the answer was accepted or rejected. You can search it and filter it by agent.
+- **Origin labels:** each section of the results says whether it was written by the model, comes from a template, or was measured by running the code. **Metrics** lists the source of every step.
 - **Generated files:** the generated README marks the LLM-written sections with 🧠, and the code highlights the LLM-written function.
 
 ---
 
-## 4. Using the dashboard
+## 4. Using the workspace
 
-1. Type a prompt, or click an example chip, then click **Build project**.
-2. Watch the agents light up and the LLM think.
-3. When the run finishes, use these tabs:
+1. **New project:** describe the app, or click an example to fill in its prompt. Press **Start Building** (Ctrl+Enter).
+2. **Live build:** the left panel shows the seven agents and how they depend on each other, the centre shows what the model is writing, and the right lists every event and finished document. Scroll up to pause the auto-scroll. You can leave or reload the page: the build runs in the server.
+3. **Results:** open the finished project from the completion screen or from **Project history**.
 
-| Tab | What it shows |
-|---|---|
-| Live app | The generated website running inside AMSEA. You can sign up, book or order, and use the admin panel. |
-| Code | Every generated file. The LLM-written function is highlighted. |
-| Requirements / Architecture / Plan | The SRS, design, threat model, indexes and plan |
-| Tests | Test plan, unit, integration and LLM-designed edge-case tests, with results |
-| Review | Score, verdict, the LLM reviewer's summary, and findings by source |
-| Docs | README, API reference, deployment guide, reports |
-| 🧠 LLM trace | Every prompt and response |
-| Metrics | Timing, agent timeline (parallel bars), LLM token statistics |
+| Group | Page | What it shows |
+|---|---|---|
+| Overview | Live app | The generated website running inside AMSEA, at desktop, tablet or phone width. You can sign up, book or order, and use the admin panel. |
+| | Metrics | Build time, a timeline of all agents, token counts, and the source of every step |
+| Development | Code | Every generated file, with search |
+| | Requirements, Architecture, Plan | The SRS, database diagram, API, threat model, indexes and plan |
+| Quality | Tests | Every test with its result, and the raw pytest output |
+| | Code review | Score, verdict, the model's opinion, and findings with a link to the code line |
+| Documentation | Docs | README, API reference, deployment guide, reports |
+| | LLM trace | Every prompt and response |
+
+If an agent fails, the build stops cleanly, the page says why, and everything finished so far stays readable. There is no cancel button, because the server has no way to stop a running build.
 
 **Download ZIP** gives you the generated project. It runs on its own with `run.bat`.
 
@@ -131,18 +135,19 @@ Each generated app has demo logins:
 
 ## 6. Measured results
 
-These runs used the real local model, `qwen2.5-coder:1.5b`, on an i7-1255U laptop CPU with 7.7 GB RAM and no GPU, in "Require a real LLM" mode:
+These runs used the real local model, `qwen2.5-coder:1.5b`, on an i7-1255U laptop CPU with 7.7 GB RAM and no GPU, in "Require a model" mode:
 
 | Project idea | Time | LLM calls | Tests | Review |
 |---|---|---|---|---|
 | Movie ticket booking (known domain) | 10.2 min | 11 (8 accepted) | 30/30 passed | approved, 92/100 |
 | Office parking-spot booking (new domain) | 8.3 min | 11 (8 accepted) | 33/33 passed (6 edge-case tests designed by the LLM) | approved, 94/100 |
+| Agent task monitor (vague prompt, new domain) | 8.9 min | 12 (8 accepted) | 22/22 passed | approved, 81/100 |
 
 - **Speed:** about 12–13 tokens/s on this CPU. All reasoning steps (data model, SRS, architecture, plan, sample data, test design, review, docs) were produced by the LLM.
 - **Business-rules code:** the 1.5B model could not write code that passed the checker. Over three attempts it rejected valid records and crashed on empty values, so that optional step was skipped. This is the main reason to use Colab's **7B model**, which is much stronger at code.
-- **Colab speed:** the Colab T4 / `qwen2.5-coder:7b` setup was not timed here (it needs your Colab session). On that GPU, expect roughly 1–2 minutes per project.
+- **Colab speed:** the Colab T4 / `qwen2.5-coder:7b` setup was not timed here (it needs your Colab session), so its speed is unknown.
 - **Offline mode:** about 3 seconds per project.
-- **Framework tests:** 20 passing.
+- **Framework tests:** 38 passing.
 
 ---
 
@@ -151,13 +156,18 @@ These runs used the real local model, `qwen2.5-coder:1.5b`, on an i7-1255U lapto
 ```
 major project/
 ├── run.bat / server.py / cli.py     launchers (web UI / command line)
-├── static/index.html                AMSEA dashboard
+├── static/
+│   ├── index.html                   landing page (also works on a static host)
+│   ├── app.html                     the workspace, served at /app
+│   └── assets/                      css, js modules, fonts, images; no build step and no CDN
+├── PRODUCT.md / DESIGN.md           what the interface is for, and its design system
 ├── colab/AMSEA_Colab_LLM.ipynb      free GPU LLM server (Google Colab + Ollama + Cloudflare tunnel)
 ├── amsea/
 │   ├── core/       llm.py · settings.py · memory.py · scheduler.py
 │   ├── agents/     base (LLM core) + 7 agents
 │   ├── engine/     normalize (validators, sandbox) · domains (knowledge base) · code/test generators
 │   └── orchestrator.py
-├── tests/          framework tests (offline engine + LLM path with a fake model)
+├── tools/          export_recorded_runs.py: refreshes the recorded runs on the landing page
+├── tests/          framework tests (offline engine, LLM path with a fake model, web server)
 └── workspace/<run-id>/   every generated project: memory.json, app/, LLM trace
 ```

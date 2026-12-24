@@ -2,8 +2,14 @@
 
     python server.py            -> http://localhost:8000
 
+Pages
+  /                                  public landing page (static; also works without this server)
+  /app                               the builder workspace
+
 Endpoints
   POST /api/runs                     start a multi-agent run          {"prompt": "..."}
+  GET  /api/runs                     runs started in this server session (lets a reloaded page reconnect)
+  GET  /api/runs/{id}/memory/{key}   one shared-memory section of a run, readable while it is still going
   GET  /api/runs/{id}/events         live Server-Sent Events stream of agent activity
   GET  /api/projects                 past runs
   GET  /api/projects/{id}            full shared-memory snapshot (SRS, architecture, plan, tests, review, ...)
@@ -18,13 +24,20 @@ import asyncio
 import importlib.util
 import io
 import json
+import mimetypes
 import os
+import sqlite3
 import sys
+import time
 import zipfile
+from functools import partial
 from pathlib import Path
+from types import SimpleNamespace
 
 from fastapi import FastAPI, HTTPException
+from fastapi.encoders import jsonable_encoder
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from amsea import __version__
@@ -62,9 +75,43 @@ def project_dir(pid: str) -> Path:
 
 
 # ------------------------------------------------------------------ UI + info
+# Windows can map .js to text/plain in the registry, and browsers refuse ES modules served that way.
+for _type, _ext in (("text/javascript", ".js"), ("text/css", ".css"), ("image/svg+xml", ".svg"),
+                    ("font/woff2", ".woff2"), ("image/webp", ".webp"), ("application/json", ".json")):
+    mimetypes.add_type(_type, _ext)
+
+
+class Assets(StaticFiles):
+    """Frontend files. Revalidated on every load, so an updated UI is never served from a stale cache."""
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
+app.mount("/assets", Assets(directory=ROOT / "static" / "assets"), name="assets")
+
+
+def page(name: str) -> FileResponse:
+    return FileResponse(ROOT / "static" / name, headers={"Cache-Control": "no-cache"})
+
+
 @app.get("/", include_in_schema=False)
-def ui():
-    return FileResponse(ROOT / "static" / "index.html")
+@app.get("/index.html", include_in_schema=False)
+def landing():
+    return page("index.html")
+
+
+@app.get("/app", include_in_schema=False)
+@app.get("/app.html", include_in_schema=False)
+def builder():
+    return page("app.html")
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    return FileResponse(ROOT / "static" / "assets" / "img" / "mark.svg", media_type="image/svg+xml")
 
 
 @app.get("/api/info")
@@ -128,6 +175,26 @@ async def start_run(body: RunIn):
     _TASKS.add(task)
     task.add_done_callback(_TASKS.discard)
     return {"id": run.id}
+
+
+@app.get("/api/runs")
+def session_runs():
+    """Runs started since this server came up, newest first: how a reloaded page finds its build again."""
+    now = time.time()
+    return [{"id": r.id, "prompt": r.prompt, "created": r.t0, "elapsed": round(now - r.t0, 3), "done": r.done}
+            for r in reversed(RUNS.values())]
+
+
+@app.get("/api/runs/{rid}/memory/{key}")
+def run_memory(rid: str, key: str):
+    """One shared-memory section of a run in this session, as soon as an agent has written it."""
+    run = RUNS.get(rid)
+    if run is None or key not in run.memory.SECTIONS:
+        raise HTTPException(404, "Not found")
+    value = run.memory.read(key)
+    if value is None:
+        raise HTTPException(404, "Not written yet")
+    return JSONResponse(jsonable_encoder(value))
 
 
 @app.get("/api/runs/{rid}/events")
@@ -224,6 +291,10 @@ def load_preview(pid: str):
     mod = importlib.util.module_from_spec(spec)
     sys.modules[mod_name] = mod
     spec.loader.exec_module(mod)
+    if "check_same_thread" not in src.read_text(encoding="utf-8"):
+        # Apps generated before that option was added fail at random when a page sends several requests at once.
+        # The preview repairs them in memory; the saved project is not changed.
+        mod.sqlite3 = SimpleNamespace(**{**vars(sqlite3), "connect": partial(sqlite3.connect, check_same_thread=False)})
     _PREVIEWS[pid] = (mtime, mod.app)
     return mod.app
 

@@ -58,6 +58,15 @@ class CodeGenerationAgent(Agent):
         return self.memory.workdir / "app"
 
     async def executeTask(self) -> str:
+        self.round = 1
+        try:
+            return await self._build_and_fix()
+        except Exception:                      # never leave the Testing Agent waiting for a decision
+            self.memory.write("codegen_decision", "abort", self.agentId)
+            self.memory.signal(f"decision:{self.round}").set()
+            raise
+
+    async def _build_and_fix(self) -> str:
         mem = self.memory
         try:
             summary = await asyncio.to_thread(self.generate)
@@ -67,7 +76,10 @@ class CodeGenerationAgent(Agent):
         rnd, repaired = 1, False
         while True:
             await asyncio.wait_for(mem.signal(f"tests_done:{rnd}").wait(), timeout=1800)
-            res = self.readMemory("testResults") or {}
+            res = self.readMemory("testResults")
+            if res is None:
+                self.log("the Testing Agent stopped before running any test; the code is untested", "warn")
+                break
             failed = res.get("failed", 0) + res.get("errors", 0)
             decision = "accept"
             if failed and rnd < MAX_ROUNDS:
@@ -90,7 +102,7 @@ class CodeGenerationAgent(Agent):
             mem.signal(f"decision:{rnd}").set()
             if decision != "retest":
                 break
-            rnd += 1
+            self.round = rnd = rnd + 1
             mem.signal(f"code_ready:{rnd}").set()
         return summary + (f" · {rnd} test rounds" if rnd > 1 else "")
 

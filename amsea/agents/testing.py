@@ -99,7 +99,11 @@ class TestingAgent(Agent):
 
     async def executeTask(self) -> str:
         mem = self.memory
-        n = await asyncio.to_thread(self.author)          # runs concurrently with Code Generation
+        try:
+            n = await asyncio.to_thread(self.author)      # runs concurrently with Code Generation
+        except Exception:
+            mem.signal("tests_done:1").set()              # never leave Code Generation waiting
+            raise
         self.log("waiting for Code Generation Agent to push modules...")
         rnd, res = 1, {}
         while True:

@@ -185,6 +185,20 @@ FAKE_ANSWERS = {
 }
 
 
+@pytest.mark.parametrize("bad_step, failed, finished", [("test design", "testing", "codegen"),
+                                                        ("sample data", "codegen", "testing")])
+def test_one_failing_build_agent_never_leaves_the_other_waiting(tmp_path, monkeypatch, bad_step, failed, finished):
+    import amsea.orchestrator as orch
+    fake = FakeLLM({**copy.deepcopy(FAKE_ANSWERS), bad_step: {}})
+    monkeypatch.setattr(orch, "LLM", lambda: fake)
+    monkeypatch.setattr(orch, "WORKSPACE", tmp_path)
+    run = Run("Cinema seat booking site")
+    run.workdir = run.memory.workdir = tmp_path / run.id
+    m = asyncio.run(asyncio.wait_for(run.execute(), timeout=60))      # used to block for 30 minutes
+    assert not m["success"] and m["status"][failed] == "failed" and m["status"][finished] == "done"
+    assert (run.workdir / "memory.json").exists()                     # the partial result is saved
+
+
 def test_full_pipeline_driven_by_llm_answers(tmp_path, monkeypatch):
     import amsea.orchestrator as orch
     fake = FakeLLM(copy.deepcopy(FAKE_ANSWERS))

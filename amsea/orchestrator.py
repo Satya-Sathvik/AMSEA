@@ -3,6 +3,7 @@ streams progress events (for the live dashboard)."""
 from __future__ import annotations
 
 import asyncio
+import functools
 import json
 import os
 import shutil
@@ -106,6 +107,15 @@ class Run:
         return metrics
 
 
+@functools.lru_cache(maxsize=512)
+def _outcome(memory_file: Path, mtime: float) -> dict:
+    """Result figures of a finished run for the project list (cached until the file changes)."""
+    m = json.loads(memory_file.read_text(encoding="utf-8"))
+    tests, review, metrics = m.get("testResults") or {}, m.get("review") or {}, m.get("metrics") or {}
+    return {"wall_seconds": metrics.get("wall_seconds"), "tests_passed": tests.get("passed"),
+            "tests_total": tests.get("total"), "built": bool(m.get("codeArtifacts")), "score": review.get("score"), "verdict": review.get("verdict")}
+
+
 def list_projects() -> list[dict]:
     out = []
     if not WORKSPACE.exists():
@@ -118,8 +128,12 @@ def list_projects() -> list[dict]:
                 start = next((e for e in r.get("events", []) if e.get("type") == "start"), {})
                 llm = r.get("llm") or start.get("llm", "")
                 used = r.get("llm_used", bool(llm) and not llm.lower().startswith(("offline", "no llm")))
+                agents = {e["agent"]: e["status"] for e in r.get("events", []) if e.get("type") == "agent"}
+                mem = d / "memory.json"
+                outcome = _outcome(mem, mem.stat().st_mtime) if mem.exists() else {}
                 out.append({"id": r["id"], "name": r.get("name"), "prompt": r["prompt"],
-                            "created": r["created"], "success": r.get("success"), "llm": llm, "llm_used": used})
+                            "created": r["created"], "success": r.get("success"), "llm": llm, "llm_used": used,
+                            "agents": agents, **outcome})
             except Exception:
                 continue
     return out
